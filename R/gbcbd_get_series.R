@@ -147,59 +147,10 @@ gbcbd_get_single_series <- function(id,
                                     use_memoise = TRUE,
                                     cache_path = gbcbd_get_default_cache_folder()) {
 
-  # the BCB API blocks single requests spanning more than ~10 years
-  max_years <- 10
-  diff_years <- as.numeric(last_date - first_date)/365
+  df_all <- query_api(id, series_name, first_date, last_date,
+                      format_data, be_quiet, use_memoise, cache_path)
 
-  if (diff_years >= max_years) {
-
-    my_interval <- '3 years'
-
-    # unique() avoids a zero-length period when last_date is already
-    # produced by seq() (i.e. when the span is a multiple of the interval)
-    vec_dates <- sort(unique(c(seq(first_date, last_date,
-                                   by = my_interval),
-                               last_date)))
-
-    if (!be_quiet) {
-      cli::cli_alert_info("using sequential data fetching for {length(vec_dates)-1} time periods")
-    }
-
-    df_all <- dplyr::tibble()
-    fetch_failed <- FALSE
-    for (i_dates in seq(1:(length(vec_dates)-1))) {
-
-      first_date_now <- vec_dates[i_dates]
-      last_date_now <- vec_dates[i_dates+1]
-
-      df_now <- query_api(id, series_name, first_date_now, last_date_now,
-                      format_data,  be_quiet, use_memoise, cache_path)
-
-      if (isTRUE(attr(df_now, 'fetch_failed'))) fetch_failed <- TRUE
-
-      df_all <- dplyr::bind_rows(
-        df_all,
-        df_now
-      )
-    }
-
-    # make sure it is unique (no overlaps)
-    df_all <- unique(df_all)
-
-    # unique() drops custom attributes, so restore the failure flag
-    if (fetch_failed) attr(df_all, 'fetch_failed') <- TRUE
-
-
-  } else {
-    if (!be_quiet) {
-      cli::cli_alert_info("using single call for small query")
-    }
-
-    df_all <- query_api(id, series_name, first_date, last_date,
-                    format_data,  be_quiet, use_memoise, cache_path)
-  }
-
-  if (!be_quiet) {
+  if (!be_quiet && !isTRUE(attr(df_all, 'fetch_failed'))) {
     n_rows <- nrow(df_all)
     n_cols <- ncol(df_all)
     cli::cli_alert_success("got data with {n_rows} rows and {n_cols} columns")

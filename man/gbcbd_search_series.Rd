@@ -25,15 +25,15 @@ gbcbd_search_series(
 }
 \value{
 A tibble with the columns \code{id}, \code{series_name},
-  \code{unit}, \code{frequency}, \code{first_date}, \code{last_date} and
-  \code{source}. Returns zero rows when nothing matches.
+  \code{status}, \code{frequency} and \code{last_date}. Returns zero rows
+  when nothing matches.
 }
 \description{
 Searches the BCB-SGS catalog (sistema gerenciador de series temporais) for
-series whose name or metadata match a given text. The search is performed
-against the official BCB-SGS search service at
-<https://www3.bcb.gov.br/sgspub/>. The returned \code{id} column can be
-passed directly to \code{\link{gbcbd_get_series}}.
+series whose name matches a given text. The search is performed against the
+official BCB-SGS OData API at
+<https://www3.bcb.gov.br/sgspub/rest/odata>. The returned \code{id} column
+can be passed directly to \code{\link{gbcbd_get_series}}.
 }
 \examples{
 

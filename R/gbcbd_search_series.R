@@ -1,10 +1,10 @@
 #' Searches BCB-SGS series by text
 #'
 #' Searches the BCB-SGS catalog (sistema gerenciador de series temporais) for
-#' series whose name or metadata match a given text. The search is performed
-#' against the official BCB-SGS search service at
-#' <https://www3.bcb.gov.br/sgspub/>. The returned \code{id} column can be
-#' passed directly to \code{\link{gbcbd_get_series}}.
+#' series whose name matches a given text. The search is performed against the
+#' official BCB-SGS OData API at
+#' <https://www3.bcb.gov.br/sgspub/rest/odata>. The returned \code{id} column
+#' can be passed directly to \code{\link{gbcbd_get_series}}.
 #'
 #' @param search_text A single string with the text to search for (e.g. 'selic').
 #' @param max_results Maximum number of series to return. Use \code{Inf} for no limit.
@@ -13,8 +13,8 @@
 #' @param cache_path Path to save cache files - 'gbcbd_cache' (default)
 #'
 #' @return A tibble with the columns \code{id}, \code{series_name},
-#'   \code{unit}, \code{frequency}, \code{first_date}, \code{last_date} and
-#'   \code{source}. Returns zero rows when nothing matches.
+#'   \code{status}, \code{frequency} and \code{last_date}. Returns zero rows
+#'   when nothing matches.
 #' @export
 #'
 #' @examples
@@ -104,40 +104,72 @@ gbcbd_search_get_fct <- function(use_memoise = TRUE,
   return(fct_search)
 }
 
+#' Builds the OData /Series URL for a text search
+#'
+#' @noRd
+gbcbd_search_url <- function(search_text,
+                             skip = 0L,
+                             top = NULL) {
+
+  escaped <- gsub("'", "''", tolower(search_text), fixed = TRUE)
+  filter_expr <- sprintf("contains(tolower(Nome),'%s')", escaped)
+
+  top_param <- if (!is.null(top) && top < gbcbd_odata_page_size()) {
+    paste0('&$top=', as.integer(top))
+  } else {
+    ''
+  }
+
+  my_url <- paste0(
+    gbcbd_odata_base_url(), '/Series?',
+    '$filter=', curl::curl_escape(filter_expr),
+    '&$orderby=', curl::curl_escape('Codigo asc'),
+    top_param,
+    '&$skip=', as.integer(skip),
+    '&$format=json'
+  )
+
+  return(my_url)
+}
+
 #' Fetches and parses all pages of a search (internal use)
 #'
 #' @noRd
 gbcbd_search_fetch_all <- function(search_text, max_results) {
 
-  handle <- gbcbd_search_new_session()
+  skip <- 0L
+  pages <- list()
+  n_collected <- 0L
 
-  page_data <- gbcbd_search_fetch_page(handle,
-                                       search_text,
-                                       page = 1,
-                                       method = 'localizarSeriesPorTexto')
-
-  df_out <- page_data$df
-
-  total <- page_data$total
-  if (is.na(total)) total <- nrow(df_out)
-
-  page_size <- nrow(df_out)
-
-  if (page_size > 0 && total > page_size) {
-
-    n_pages <- ceiling(total / page_size)
-    for (i_page in seq(2, n_pages)) {
-
-      if (is.finite(max_results) && nrow(df_out) >= max_results) break
-
-      page_now <- gbcbd_search_fetch_page(handle,
-                                          search_text,
-                                          page = i_page,
-                                          method = 'getPagina')
-
-      df_out <- dplyr::bind_rows(df_out, page_now$df)
+  repeat {
+    remaining <- if (is.finite(max_results)) {
+      as.integer(max_results - n_collected)
+    } else {
+      NULL
     }
+
+    if (!is.null(remaining) && remaining <= 0L) break
+
+    page_now <- gbcbd_search_fetch_page(search_text,
+                                        skip = skip,
+                                        top = remaining)
+
+    if (nrow(page_now$df) == 0L) break
+
+    pages[[length(pages) + 1L]] <- page_now$df
+    n_collected <- n_collected + nrow(page_now$df)
+
+    if (!page_now$has_next) break
+    if (is.finite(max_results) && n_collected >= max_results) break
+
+    skip <- skip + nrow(page_now$df)
   }
+
+  if (length(pages) == 0L) {
+    return(gbcbd_search_empty_df())
+  }
+
+  df_out <- dplyr::bind_rows(pages)
 
   # remove any duplicated id (page overlaps)
   df_out <- df_out[!duplicated(df_out$id), ]
@@ -149,115 +181,46 @@ gbcbd_search_fetch_all <- function(search_text, max_results) {
   return(df_out)
 }
 
-#' Starts a session with the BCB-SGS search service
-#'
-#' The legacy search service requires a valid session cookie, so we make an
-#' initial request that sets it. Cookies are kept in memory by the curl handle.
+#' Fetches a single result page from the BCB-SGS OData /Series endpoint
 #'
 #' @noRd
-gbcbd_search_new_session <- function() {
+gbcbd_search_fetch_page <- function(search_text,
+                                    skip = 0L,
+                                    top = NULL) {
 
-  handle <- curl::new_handle()
-  curl::handle_setopt(handle, cookiefile = '', cookiejar = '')
-
-  curl::curl_fetch_memory('https://www3.bcb.gov.br/sgspub/', handle = handle)
-
-  return(handle)
-}
-
-#' Fetches a single result page from the BCB-SGS search service
-#'
-#' @noRd
-gbcbd_search_fetch_page <- function(handle, search_text, page = 1,
-                                    method = 'localizarSeriesPorTexto') {
-
-  my_url <- paste0('https://www3.bcb.gov.br/sgspub/localizarseries/',
-                   'localizarSeries.do?method=', method)
-
-  body <- paste0('texto=', curl::curl_escape(search_text),
-                 '&hdTipoPesquisa=6',
-                 '&hdTipoOrdenacao=0',
-                 '&hdNumPagina=', page,
-                 '&bilQtde=1',
-                 '&periodicidade=0',
-                 '&fonte=341')
-
-  curl::handle_setopt(handle, postfields = charToRaw(body))
-
-  res <- curl::curl_fetch_memory(my_url, handle = handle)
+  my_url <- gbcbd_search_url(search_text, skip = skip, top = top)
+  res <- curl::curl_fetch_memory(my_url)
 
   if (res$status_code != 200) {
     stop(paste0('BCB-SGS search failed with HTTP status ', res$status_code))
   }
 
-  html <- gbcbd_search_decode(res$content)
+  txt <- rawToChar(res$content)
+  Encoding(txt) <- 'UTF-8'
+  parsed <- jsonlite::fromJSON(txt)
 
-  return(gbcbd_search_parse(html))
-}
+  val <- parsed$value
+  has_next <- !is.null(parsed[['@odata.nextLink']])
 
-#' Decodes the raw HTML returned by the BCB-SGS search service
-#'
-#' The service replies in ISO-8859-1 and may include spurious NUL bytes.
-#'
-#' @noRd
-gbcbd_search_decode <- function(raw_content) {
-
-  raw_content <- raw_content[raw_content != as.raw(0)]
-  html <- iconv(rawToChar(raw_content), from = 'ISO-8859-1', to = 'UTF-8')
-
-  return(html)
-}
-
-#' Parses the HTML of a BCB-SGS search result page
-#'
-#' @noRd
-gbcbd_search_parse <- function(html) {
-
-  doc <- xml2::read_html(html)
-
-  total_txt <- xml2::xml_text(
-    xml2::xml_find_first(doc, '//span[contains(., "Amount of series found")]/b')
-  )
-  total <- suppressWarnings(as.integer(total_txt))
-
-  rows <- xml2::xml_find_all(doc, '//table[@id="tabelaSeries"]//tr[td]')
-
-  if (length(rows) == 0) {
-    return(list(df = gbcbd_search_empty_df(), total = total))
+  if (!is.data.frame(val) || nrow(val) == 0L) {
+    return(list(df = gbcbd_search_empty_df(), has_next = FALSE))
   }
 
-  get_cell <- function(row, idx) {
-    xml2::xml_find_first(row, paste0('./td[', idx, ']'))
+  last_dates <- if (is.null(val$DataUltimoValor)) {
+    rep(NA_character_, nrow(val))
+  } else {
+    as.character(val$DataUltimoValor)
   }
-  cell_text <- function(row, idx) {
-    trimws(xml2::xml_text(get_cell(row, idx)))
-  }
-  cell_attr <- function(row, idx, attr_name) {
-    node <- xml2::xml_find_first(get_cell(row, idx), './/span')
-    if (inherits(node, 'xml_missing')) return(NA_character_)
-    return(xml2::xml_attr(node, attr_name))
-  }
-
-  ids <- vapply(rows, cell_text, character(1), idx = 2)
-  series_names <- vapply(rows, cell_text, character(1), idx = 3)
-  units <- vapply(rows, cell_text, character(1), idx = 4)
-  frequencies <- vapply(rows, cell_attr, character(1), idx = 5,
-                        attr_name = 'title')
-  first_dates <- vapply(rows, cell_text, character(1), idx = 6)
-  last_dates <- vapply(rows, cell_text, character(1), idx = 7)
-  sources <- vapply(rows, cell_text, character(1), idx = 8)
 
   df_out <- dplyr::tibble(
-    id = as.integer(ids),
-    series_name = series_names,
-    unit = units,
-    frequency = frequencies,
-    first_date = as.Date(first_dates, '%d/%m/%Y'),
-    last_date = as.Date(last_dates, '%d/%m/%Y'),
-    source = sources
+    id = as.integer(val$Codigo),
+    series_name = as.character(val$Nome),
+    status = as.character(val$Situacao),
+    frequency = as.character(val$Periodicidade),
+    last_date = as.Date(last_dates, '%Y-%m-%d')
   )
 
-  return(list(df = df_out, total = total))
+  return(list(df = df_out, has_next = has_next))
 }
 
 #' Returns an empty search result with the right structure
@@ -267,10 +230,8 @@ gbcbd_search_empty_df <- function() {
   dplyr::tibble(
     id = integer(),
     series_name = character(),
-    unit = character(),
+    status = character(),
     frequency = character(),
-    first_date = as.Date(character()),
-    last_date = as.Date(character()),
-    source = character()
+    last_date = as.Date(character())
   )
 }

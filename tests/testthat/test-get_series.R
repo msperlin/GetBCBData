@@ -21,6 +21,7 @@ test_that("sequential strategy (without memoise)", {
                              use_memoise = FALSE)
 
   test_df(df_bcb)
+  expect_gt(nrow(df_bcb), 500)
 })
 
 test_that("sequential strategy (with memoise)", {

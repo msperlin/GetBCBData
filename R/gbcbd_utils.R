@@ -32,9 +32,15 @@ gbcbd_get_default_cache_folder <- function() {
 gbcbd_get_JSON_fct <- function(use_memoise = TRUE,
                                cache_path = gbcbd_get_default_cache_folder()) {
 
-  fct_to_use <- function(...) {
-    Sys.sleep(1.5)
-    return(jsonlite::fromJSON(...))
+  fct_to_use <- function(url) {
+    Sys.sleep(0.2)
+    res <- curl::curl_fetch_memory(url)
+    if (res$status_code != 200) {
+      stop(paste0('BCB-SGS OData API failed with HTTP status ', res$status_code))
+    }
+    txt <- rawToChar(res$content)
+    Encoding(txt) <- 'UTF-8'
+    return(jsonlite::fromJSON(txt))
   }
 
   if (!use_memoise) {
