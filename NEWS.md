@@ -1,3 +1,12 @@
+## Version 0.9.6  (2026-12-15)
+
+- migrated gbcbd_get_series() and gbcbd_search_series() to the new BCB-SGS
+  OData v4 API (https://www3.bcb.gov.br/sgspub/rest/odata, Comunicado BCB 46.468)
+- replaced 10-year date chunking with OData $skip pagination
+- updated gbcbd_search_series() output columns to match OData /Series
+  (id, series_name, status, frequency, last_date)
+- dropped unused 'xml2' dependency from DESCRIPTION
+
 ## Version 0.9.5  (2026-10-05)
 
 - removed the package vignette, which relied on a live call to the BCB API and
