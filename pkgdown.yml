@@ -1,0 +1,9 @@
+pandoc: 3.8.3
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles:
+  GetBCBData: GetBCBData.html
+last_built: 2026-12-15T16:52Z
+urls:
+  reference: https://msperlin.github.io/GetBCBData/reference
+  article: https://msperlin.github.io/GetBCBData/articles
