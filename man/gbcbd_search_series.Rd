@@ -31,9 +31,9 @@ A tibble with the columns \code{id}, \code{series_name},
 \description{
 Searches the BCB-SGS catalog (sistema gerenciador de series temporais) for
 series whose name matches a given text. The search is performed against the
-official BCB-SGS OData API at
-<https://www3.bcb.gov.br/sgspub/rest/odata>. The returned \code{id} column
-can be passed directly to \code{\link{gbcbd_get_series}}.
+official BCB-SGS OData API
+(<https://www3.bcb.gov.br/sgspub/rest/swagger-ui/index.html>). The returned
+\code{id} column can be passed directly to \code{\link{gbcbd_get_series}}.
 }
 \examples{
 
