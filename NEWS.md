@@ -1,3 +1,16 @@
+## Version 0.9.7  (2026-12-15)
+
+- added `gbcbd_get_metadata()` to fetch BCB-SGS series metadata by ID without downloading observations
+- added `gbcbd_common_series()` with a curated catalog of 23 popular Brazilian macroeconomic and financial series
+- added `status`, `frequency`, and `updated_since` filters to `gbcbd_search_series()`, and made `search_text` optional when other filters are supplied
+- added `last_n` argument to `gbcbd_get_series()` to fetch the latest N observations ordered chronologically
+- `gbcbd_get_series()` and `gbcbd_get_metadata()` now accept a data frame with an `id` column (e.g., output from `gbcbd_search_series()` or `gbcbd_common_series()`)
+- added duplicate and blank series-name guards in `gbcbd_get_series()` (especially for wide format)
+- added cache management helpers `gbcbd_cache_info()` and `gbcbd_clear_cache()`, `cache_max_age` TTL support, and `GetBCBData.cache_path` / `GetBCBData.cache_max_age` / `GetBCBData.timeout` options
+- unified HTTP fetching with exponential backoff retries and configurable timeouts across all OData endpoints
+- moved `future`, `furrr`, and `parallelly` from `Imports` to `Suggests` for a lighter default install
+- added offline mocked unit tests, a pre-computed vignette, and a `pkgdown` site configuration
+
 ## Version 0.9.6  (2026-12-15)
 
 - migrated gbcbd_get_series() and gbcbd_search_series() to the new BCB-SGS

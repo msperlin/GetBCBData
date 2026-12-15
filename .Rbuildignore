@@ -4,3 +4,6 @@
 ^\.github$
 README.Rmd
 ^CRAN-SUBMISSION$
+^_pkgdown\.yml$
+^docs$
+^vignettes/.*\.orig$

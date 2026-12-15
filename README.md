@@ -6,14 +6,15 @@
 
 ## Motivation
 
-The Central Bank of Brazil (BCB) offers access to its SGS system (sistema gerenciador de series temporais) through an official OData API ([portal](https://www3.bcb.gov.br/sgspub/), [API docs](https://www3.bcb.gov.br/sgspub/rest/swagger-ui/index.html)).
+The Central Bank of Brazil (BCB) offers access to its SGS system (sistema gerenciador de series temporais) through an official OData v4 API ([portal](https://www3.bcb.gov.br/sgspub/), [API docs](https://www3.bcb.gov.br/sgspub/rest/swagger-ui/index.html)).
 
-Package `GetBCBData` offers an R interface to the API and many other advantages:
+Package `GetBCBData` offers an R interface to the API with:
 
-- Use of a caching system with package `memoise` to speed up repeated requests of data;
-- User can utilize all cores of the machine (parallel computing) when fetching a large batch of time series;
-- Error handling internally. Even if requested series does not exist, the function will still return all results.
-
+- Caching via `memoise`, optional TTL (`cache_max_age`), and cache inspection/cleanup helpers (`gbcbd_cache_info()`, `gbcbd_clear_cache()`);
+- Catalog search with status, frequency, and recency filters (`gbcbd_search_series()`), metadata lookup (`gbcbd_get_metadata()`), and a curated list of popular macro series (`gbcbd_common_series()`);
+- Quick retrieval of the latest *N* observations (`last_n`) and direct piping of search/catalog tibbles into `gbcbd_get_series()`;
+- Optional parallel downloading with `future`/`furrr` (`do_parallel = TRUE`);
+- Resilient HTTP retries and internal error handling when individual series fail.
 
 ## Installation
 
@@ -25,38 +26,22 @@ install.packages('GetBCBData')
 devtools::install_github('msperlin/GetBCBData')
 ```
 
-## A simple example
+## Quick examples
 
 ```r
 library(GetBCBData)
 library(ggplot2)
 
+# Fetch Selic target rate (id = 432)
 my_id <- c('Selic' = 432)
 df_bcb <- gbcbd_get_series(my_id, cache_path = tempdir())
 
-head(df_bcb)
+# Or fetch just the latest 12 observations for curated inflation series
+df_infl <- gbcbd_get_series(gbcbd_common_series('inflation'), last_n = 12)
 
-p <- ggplot(df_bcb, aes(x = ref_date, y = value)) +
-  geom_line() +
-  labs(title = 'SELIC',
-       subtitle = paste0(min(df_bcb$ref_date), ' to ', max(df_bcb$ref_date)),
-       x = 'Time', y = 'Percentage*100') +
-  theme_light()
+# Search the catalog with filters
+df_search <- gbcbd_search_series('selic', status = 'active', frequency = 'daily')
 
-print(p)
-```
-
-## Searching for series ids
-
-If you don't know the id of a series, use `gbcbd_search_series()` to search the
-BCB-SGS catalog by text:
-
-```r
-df_search <- gbcbd_search_series('selic')
-print(df_search)
-
-# use the first match in gbcbd_get_series()
-my_id <- df_search$id[1]
-names(my_id) <- df_search$series_name[1]
-df_bcb <- gbcbd_get_series(my_id)
+# Inspect metadata without downloading observations
+gbcbd_get_metadata(c(432, 433, 1))
 ```

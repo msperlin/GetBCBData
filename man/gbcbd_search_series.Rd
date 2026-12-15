@@ -2,26 +2,51 @@
 % Please edit documentation in R/gbcbd_search_series.R
 \name{gbcbd_search_series}
 \alias{gbcbd_search_series}
-\title{Searches BCB-SGS series by text}
+\title{Searches BCB-SGS series by text and metadata filters}
 \usage{
 gbcbd_search_series(
-  search_text,
+  search_text = NULL,
   max_results = 100,
+  status = "all",
+  frequency = NULL,
+  updated_since = NULL,
   be_quiet = FALSE,
   use_memoise = TRUE,
-  cache_path = gbcbd_get_default_cache_folder()
+  cache_path = gbcbd_get_default_cache_folder(),
+  cache_max_age = gbcbd_get_default_cache_max_age()
 )
 }
 \arguments{
-\item{search_text}{A single string with the text to search for (e.g. 'selic').}
+\item{search_text}{A single string with the text to search for (e.g.
+\code{'selic'}), or \code{NULL} to filter only by \code{frequency},
+\code{updated_since}, or \code{status}.}
 
-\item{max_results}{Maximum number of series to return. Use \code{Inf} for no limit.}
+\item{max_results}{Maximum number of series to return. Use \code{Inf} for no
+limit.}
 
-\item{be_quiet}{Logical. Should functions output messages to screen? - FALSE (default) or TRUE}
+\item{status}{Filter by series status: \code{'all'} (default),
+\code{'active'}, or \code{'inactive'}.}
 
-\item{use_memoise}{Logical. Sets the use of caching system - TRUE (default) or FALSE}
+\item{frequency}{Optional frequency filter. Accepts English or Portuguese
+names (case-insensitive): \code{'daily'} (\code{'Diaria'}),
+\code{'weekly'} (\code{'Semanal'}), \code{'monthly'} (\code{'Mensal'}),
+\code{'quarterly'} (\code{'Trimestral'}), \code{'annual'} (\code{'Anual'}),
+or \code{'decennial'} (\code{'Decenal'}).}
 
-\item{cache_path}{Path to save cache files - 'gbcbd_cache' (default)}
+\item{updated_since}{Optional \code{Date} or \code{'YYYY-MM-DD'} string.
+Returns only series with \code{last_date >= updated_since}.}
+
+\item{be_quiet}{Logical. Should functions output messages to screen? - FALSE
+(default) or TRUE}
+
+\item{use_memoise}{Logical. Sets the use of caching system - TRUE (default)
+or FALSE}
+
+\item{cache_path}{Path to save cache files - defaults to
+\code{getOption('GetBCBData.cache_path')} or a temporary directory.}
+
+\item{cache_max_age}{Maximum age of cached entries in seconds. Defaults to
+\code{getOption('GetBCBData.cache_max_age', Inf)}.}
 }
 \value{
 A tibble with the columns \code{id}, \code{series_name},
@@ -29,21 +54,20 @@ A tibble with the columns \code{id}, \code{series_name},
   when nothing matches.
 }
 \description{
-Searches the BCB-SGS catalog (sistema gerenciador de series temporais) for
-series whose name matches a given text. The search is performed against the
-official BCB-SGS OData API
-(<https://www3.bcb.gov.br/sgspub/rest/swagger-ui/index.html>). The returned
-\code{id} column can be passed directly to \code{\link{gbcbd_get_series}}.
+Searches the BCB-SGS catalog (sistema gerenciador de series temporais) using
+the official BCB-SGS OData API
+(<https://www3.bcb.gov.br/sgspub/rest/swagger-ui/index.html>). Results can
+be filtered by name text, status (active/inactive), frequency, and date of
+latest observation. The returned tibble can be passed directly to
+\code{\link{gbcbd_get_series}}.
 }
 \examples{
 
 \dontrun{
-df_search <- gbcbd_search_series('selic')
+df_search <- gbcbd_search_series('selic', status = 'active', frequency = 'daily')
 print(df_search)
 
-# fetch the first matching series
-my_id <- df_search$id[1]
-names(my_id) <- df_search$series_name[1]
-df_series <- gbcbd_get_series(my_id)
+# pass search results directly to gbcbd_get_series()
+df_series <- gbcbd_get_series(df_search[1, ], last_n = 10)
 }
 }

@@ -8,10 +8,12 @@ gbcbd_get_series(
   id,
   first_date = Sys.Date() - 5 * 365,
   last_date = Sys.Date(),
+  last_n = NULL,
   format_data = "long",
   be_quiet = FALSE,
   use_memoise = TRUE,
   cache_path = gbcbd_get_default_cache_folder(),
+  cache_max_age = gbcbd_get_default_cache_max_age(),
   do_parallel = FALSE,
   first.date = NULL,
   last.date = NULL,
@@ -23,22 +25,40 @@ gbcbd_get_series(
 )
 }
 \arguments{
-\item{id}{Id of time series. The name of the vector sets the name of the series in the output (e.g i_d <- c('SELIC' = 11)).
-You can search for ids using \code{\link{gbcbd_search_series}} or on the official BCB-SGS webpage <https://www3.bcb.gov.br/sgspub/>.}
+\item{id}{Id of time series. Accepts either a numeric/character vector
+(the names set the series names in the output, e.g. \code{c('SELIC' = 11)})
+or a \code{data.frame} containing an \code{id} column (and optional
+\code{series_name} column), such as the output of
+\code{\link{gbcbd_search_series}} or \code{\link{gbcbd_common_series}}.}
 
-\item{first_date}{First date of time series}
+\item{first_date}{First date of time series (ignored when \code{last_n} is
+provided).}
 
-\item{last_date}{Last date of time series}
+\item{last_date}{Last date of time series (ignored when \code{last_n} is
+provided).}
 
-\item{format_data}{The format of the datasets - long (default, series incremented by rows) or wide (series incremented by columns)}
+\item{last_n}{Optional positive integer. When provided, fetches the latest
+\code{last_n} observations for each series (ordered chronologically)
+without needing to specify \code{first_date}/\code{last_date}.}
 
-\item{be_quiet}{Logical. Should functions output messages to screen? - FALSE (default) or TRUE}
+\item{format_data}{The format of the datasets - \code{'long'} (default,
+series stacked by rows) or \code{'wide'} (series as separate columns).}
 
-\item{use_memoise}{Logical. Sets the use of caching system - TRUE (default) or FALSE}
+\item{be_quiet}{Logical. Should functions output messages to screen? - FALSE
+(default) or TRUE}
 
-\item{cache_path}{Path to save cache files - 'gbcbd_cache' (default)}
+\item{use_memoise}{Logical. Sets the use of caching system - TRUE (default)
+or FALSE}
 
-\item{do_parallel}{Logical for parallel data importation - FALSE (default)}
+\item{cache_path}{Path to save cache files. Defaults to
+\code{getOption('GetBCBData.cache_path')} or a temporary directory.}
+
+\item{cache_max_age}{Maximum age of cached entries in seconds. Defaults to
+\code{getOption('GetBCBData.cache_max_age', Inf)}.}
+
+\item{do_parallel}{Logical for parallel data importation - FALSE (default).
+Requires the suggested packages \code{future}, \code{furrr}, and
+\code{parallelly}.}
 
 \item{first.date}{Deprecated. Use \code{first_date} instead.}
 
@@ -55,20 +75,28 @@ You can search for ids using \code{\link{gbcbd_search_series}} or on the officia
 \item{do.parallel}{Deprecated. Use \code{do_parallel} instead.}
 }
 \value{
-A dataframe with requested datasets
+A tibble with the requested datasets
 }
 \description{
 Using BCB's official OData API
 (<https://www3.bcb.gov.br/sgspub/rest/swagger-ui/index.html>), this function
-downloads data for a specific set of ids and dates. The main advantage is
-the use of caching and parallel computing for fast operations. You can
-search for available series using \code{\link{gbcbd_search_series}} or at
-<https://www3.bcb.gov.br/sgspub/>.
+downloads data for a specific set of ids and dates (or the latest \code{last_n}
+observations). The main advantage is the use of caching and optional parallel
+computing for fast operations. You can search for available series using
+\code{\link{gbcbd_search_series}}, browse popular series with
+\code{\link{gbcbd_common_series}}, or inspect metadata with
+\code{\link{gbcbd_get_metadata}}.
 }
 \examples{
 
 \dontrun{
-my_id <- c('Selic Rate' = 11)
+my_id <- c('Selic Rate' = 432)
 df <- gbcbd_get_series(my_id, cache_path = tempdir())
+
+# Fetch only the latest 10 observations
+df_latest <- gbcbd_get_series(my_id, last_n = 10)
+
+# Pipe directly from gbcbd_common_series() or gbcbd_search_series()
+df_infl <- gbcbd_get_series(gbcbd_common_series('inflation'), last_n = 12)
 }
 }

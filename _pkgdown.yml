@@ -1,0 +1,20 @@
+url: https://msperlin.github.io/GetBCBData/
+template:
+  bootstrap: 5
+
+reference:
+  - title: "Fetching Time Series"
+    desc: "Download time series from the Central Bank of Brazil (BCB-SGS) OData API."
+    contents:
+      - gbcbd_get_series
+  - title: "Discovering Series & Metadata"
+    desc: "Search the BCB-SGS catalog, browse curated series, and inspect series metadata."
+    contents:
+      - gbcbd_search_series
+      - gbcbd_get_metadata
+      - gbcbd_common_series
+  - title: "Cache Management"
+    desc: "Inspect and clear cached API responses."
+    contents:
+      - gbcbd_cache_info
+      - gbcbd_clear_cache

@@ -1,0 +1,104 @@
+---
+title: "Getting Started with GetBCBData"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting Started with GetBCBData}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+`GetBCBData` provides an R interface to the Central Bank of Brazil's (BCB)
+official SGS OData v4 API
+(<https://www3.bcb.gov.br/sgspub/rest/swagger-ui/index.html>).
+
+> **Note**: This vignette is pre-computed so it builds reliably offline and on
+> CRAN. To regenerate it locally with fresh data, run
+> `knitr::knit("vignettes/GetBCBData.Rmd.orig", output = "vignettes/GetBCBData.Rmd")`.
+
+## 1. Curated popular series
+
+If you want common Brazilian macroeconomic indicators without memorizing SGS
+codes, start with `gbcbd_common_series()`:
+
+```{r common}
+library(GetBCBData)
+
+gbcbd_common_series("inflation")
+```
+
+## 2. Searching the BCB-SGS catalog
+
+Use `gbcbd_search_series()` to search by text and filter by status, frequency,
+or recency:
+
+```{r search}
+df_search <- gbcbd_search_series(
+  "selic",
+  status = "active",
+  frequency = "daily",
+  max_results = 5,
+  be_quiet = TRUE
+)
+df_search
+```
+
+## 3. Inspecting series metadata
+
+To check whether specific series IDs are active and when they were last updated
+without downloading observations, use `gbcbd_get_metadata()`:
+
+```{r metadata}
+gbcbd_get_metadata(c(432, 433, 1), be_quiet = TRUE)
+```
+
+## 4. Downloading time series
+
+Fetch a date range or just the latest `last_n` observations. You can pass
+either a named vector of IDs or a data frame returned by
+`gbcbd_common_series()` / `gbcbd_search_series()`:
+
+```{r fetch}
+df_latest <- gbcbd_get_series(
+  gbcbd_common_series("exchange_rate"),
+  last_n = 5,
+  format_data = "wide",
+  be_quiet = TRUE
+)
+df_latest
+```
+
+## 5. Caching and parallel downloads
+
+By default, responses are cached in a session temporary directory. You can
+inspect or clear the cache with `gbcbd_cache_info()` and `gbcbd_clear_cache()`:
+
+```{r cache}
+gbcbd_cache_info()
+```
+
+For persistent cross-session caching with automatic expiration, set package
+options in your `.Rprofile` or script:
+
+```r
+options(
+  GetBCBData.cache_path = tools::R_user_dir("GetBCBData", "cache"),
+  GetBCBData.cache_max_age = 24 * 3600 # 24 hours
+)
+```
+
+For large batches of series, install the optional packages `future`, `furrr`,
+and `parallelly`, configure a plan, and pass `do_parallel = TRUE`:
+
+```r
+future::plan(future::multisession, workers = 2)
+df_batch <- gbcbd_get_series(gbcbd_common_series("interest_rates"),
+                             last_n = 30,
+                             do_parallel = TRUE)
+```
